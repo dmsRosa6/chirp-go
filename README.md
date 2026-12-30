@@ -2,9 +2,6 @@
 
 The Go client for the [Chirp](https://github.com/dmsRosa6/Chirp) message broker.
 
-> Chirp is in early development. The server's `repl` is still being updated, so not every
-> method works against it yet. The client is tested against a fake server.
-
 ## Install
 
 Needs Go 1.24 or newer.
@@ -86,6 +83,8 @@ A `Client` is safe to use from several goroutines.
 - **Cancellation:** a cancelled context stops the waiting, but the server may still run the command.
 
 ## Errors
+
+A success reply other than the expected one is also an error, so client and server must agree on them.
 
 Error replies from the server are `*chirp.Error`, with a `Code` and a `Message`:
 

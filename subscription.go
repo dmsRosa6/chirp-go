@@ -2,6 +2,7 @@ package chirp
 
 import (
 	"context"
+	"strconv"
 	"sync/atomic"
 )
 
@@ -38,11 +39,13 @@ func (c *Client) Subscribe(ctx context.Context, target string) (*Subscription, e
 		return nil, c.err
 	}
 	ch := make(chan Message, subBuffer)
-	s := &Subscription{C: ch, ch: ch, id: c.newSubID(), client: c}
+	c.nextSub++
+	id := "s" + strconv.FormatUint(c.nextSub, 10)
+	s := &Subscription{C: ch, ch: ch, id: id, client: c}
 	c.subs[s.id] = s
 	c.mu.Unlock()
 
-	if _, err := c.do(ctx, "SUB", target, s.id); err != nil {
+	if err := c.expect(ctx, replyOK, "SUB", target, s.id); err != nil {
 		if ctx.Err() != nil {
 			_, _ = c.send("UNSUB", s.id) // the server may have accepted it
 		}
@@ -54,7 +57,7 @@ func (c *Client) Subscribe(ctx context.Context, target string) (*Subscription, e
 
 // Unsubscribe stops delivery and closes C.
 func (s *Subscription) Unsubscribe(ctx context.Context) error {
-	_, err := s.client.do(ctx, "UNSUB", s.id)
+	err := s.client.expect(ctx, replyOK, "UNSUB", s.id)
 	s.client.remove(s)
 	return err
 }

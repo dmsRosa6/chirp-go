@@ -35,6 +35,8 @@ func fakeServer(t *testing.T) string {
 				return
 			}
 			switch cmd[0] {
+			case "CHIRP":
+				wire.WriteSimple(conn, "Hi")
 			case "SUB":
 				sub = cmd[2]
 				// A push ahead of the reply.
@@ -124,4 +126,30 @@ func TestLostConnection(t *testing.T) {
 	}
 	c.Close()
 	c.Close()
+}
+
+func TestUnexpectedReply(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+
+	// A server that greets with the wrong word.
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		if _, err := wire.ReadCommand(bufio.NewReader(conn)); err == nil {
+			wire.WriteSimple(conn, "Yo")
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := Dial(ctx, ln.Addr().String()); err == nil {
+		t.Fatal("expected the handshake to fail")
+	}
 }
